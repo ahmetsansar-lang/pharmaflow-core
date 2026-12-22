@@ -1,0 +1,70 @@
+#### `pharmaflow.py`
+GitHub'da **Add file → Create new file** diyip dosya adını `pharmaflow.py` yaz ve bunu yapıştır:
+
+```python
+from dataclasses import dataclass
+from datetime import date
+from typing import List
+
+
+@dataclass
+class DrugBatch:
+    batch_id: str
+    name: str
+    quantity: int
+    unit_cost_usd: float
+    expiry_date: date
+    storage_temp_c: float
+
+    @property
+    def days_to_expiry(self) -> int:
+        return (self.expiry_date - date.today()).days
+
+    @property
+    def total_value(self) -> float:
+        return round(self.quantity * self.unit_cost_usd, 2)
+
+    def check_cold_chain(self, min_c: float = 2.0, max_c: float = 8.0) -> bool:
+        return min_c <= self.storage_temp_c <= max_c
+
+
+class PharmaFlowMonitor:
+    def __init__(self, batches: List[DrugBatch]):
+        self.batches = batches
+
+    def generate_report(self) -> None:
+        total_value = 0.0
+        waste_risk = 0.0
+
+        print("=== PharmaFlow Core: Batch & Cost Report ===")
+        for batch in self.batches:
+            days_left = batch.days_to_expiry
+            temp_ok = batch.check_cold_chain()
+            status = "OK"
+
+            if not temp_ok or days_left <= 15 or batch.quantity < 25:
+                status = "WARN"
+                waste_risk += batch.total_value
+
+            total_value += batch.total_value
+            temp_flag = "" if temp_ok else " (COLD-CHAIN ALERT)"
+
+            print(
+                f"[{status}] {batch.batch_id} | {batch.name} | "
+                f"Stock: {batch.quantity} | Expiry in: {days_left}d | "
+                f"Temp: {batch.storage_temp_c}°C{temp_flag}"
+            )
+
+        print("-" * 46)
+        print(f"Total Inventory Value : ${total_value:,.2f}")
+        print(f"At-Risk Batch Value   : ${waste_risk:,.2f}")
+
+
+if __name__ == "__main__":
+    sample_batches = [
+        DrugBatch("ABBV-2026-01", "Immunology-Ref-A", 140, 120.0, date(2027, 6, 15), 4.2),
+        DrugBatch("BIO-2026-04", "Oncology-Mix-B", 18, 280.0, date(2027, 1, 5), 8.7),
+        DrugBatch("CLI-2026-09", "Surgical-Anesthetic-C", 85, 45.0, date(2027, 9, 20), 5.1),
+    ]
+    monitor = PharmaFlowMonitor(sample_batches)
+    monitor.generate_report(
